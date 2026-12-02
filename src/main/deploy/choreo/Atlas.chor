@@ -1,0 +1,84 @@
+{
+ "name": "Atlas",
+ "version": 2,
+ "type": "Swerve",
+ "variables": {
+  "expressions": {},
+  "poses": {}
+ },
+ "config": {
+  "frontLeft": {
+   "x": {
+    "exp": "10.875 in",
+    "val": 0.276225
+   },
+   "y": {
+    "exp": "10.875 in",
+    "val": 0.276225
+   }
+  },
+  "backLeft": {
+   "x": {
+    "exp": "-10.875 in",
+    "val": -0.276225
+   },
+   "y": {
+    "exp": "10.875 in",
+    "val": 0.276225
+   }
+  },
+  "mass": {
+   "exp": "135 lbs",
+   "val": 61.23496995
+  },
+  "inertia": {
+   "exp": "6.883 kg m ^ 2",
+   "val": 6.883
+  },
+  "gearing": {
+   "exp": "6.74603",
+   "val": 6.746031746031747
+  },
+  "radius": {
+   "exp": "2 in",
+   "val": 0.0508
+  },
+  "vmax": {
+   "exp": "5000 RPM",
+   "val": 523.5987755982989
+  },
+  "cof": {
+   "exp": "1",
+   "val": 1.0
+  },
+  "tmax": {
+   "exp": "1 N * m",
+   "val": 1.0
+  },
+  "bumper": {
+   "front": {
+    "exp": "17.5 in",
+    "val": 0.4445
+   },
+   "side": {
+    "exp": "17.5 in",
+    "val": 0.4445
+   },
+   "back": {
+    "exp": "17.5 in",
+    "val": 0.4445
+   }
+  },
+  "differentialTrackWidth": {
+   "exp": "21.75 in",
+   "val": 0.55245
+  }
+ },
+ "generationFeatures": [],
+ "codegen": {
+  "root": null,
+  "genVars": false,
+  "genTrajData": false,
+  "useChoreoLib": true
+ }
+}

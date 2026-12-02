@@ -5,7 +5,7 @@ import static edu.wpi.first.units.Units.Meters;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-import com.pathplanner.lib.util.FlippingUtil;
+import choreo.util.ChoreoAllianceFlipUtil;
 
 import dev.doglog.DogLog;
 import edu.wpi.first.math.geometry.Pose2d;
@@ -46,7 +46,7 @@ public class GameHelpers extends SubsystemBase {
         Optional<Alliance> alliance = DriverStation.getAlliance();
 
         if (alliance.isPresent() && alliance.get() == Alliance.Red) {
-            hubPosition = FlippingUtil.flipFieldPosition(hubPosition);
+            hubPosition = ChoreoAllianceFlipUtil.flip(hubPosition);
         }
 
         return hubPosition;

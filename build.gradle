@@ -78,6 +78,55 @@ dependencies {
 test {
     useJUnitPlatform()
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    // Sim tests take a couple minutes, so they're only run with simTest
+    exclude '**/*SimTest*'
+}
+
+// Each sim test gets its own task (and JVM) because the robot can only be created once per process
+def registerSimTest(String name, String description, String testClass, Map<String, String> properties) {
+    def task = tasks.register(name, Test) {
+        it.description = description
+        it.group = 'verification'
+        useJUnitPlatform()
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        filter { includeTestsMatching testClass }
+        outputs.upToDateWhen { false }
+        testLogging {
+            showStandardStreams = true
+            exceptionFormat = 'full'
+        }
+        properties.each { key, value -> systemProperty key, value }
+    }
+    wpi.java.configureTestTasks(task.get())
+    return task
+}
+
+// ./gradlew simAuto -Pauto="Left Fire First" [-Pred=true] [-Pseconds=20]
+def simAutoProperties = [:]
+['auto', 'red', 'seconds'].each { key ->
+    if (project.hasProperty(key)) { simAutoProperties[key] = project.property(key).toString() }
+}
+registerSimTest('simAuto', 'Runs one autonomous routine headless in simulation.',
+        'frc.robot.AutoSimTest', simAutoProperties)
+
+// ./gradlew simTest runs every auto on both alliances, then vision and teleop
+def allSimTests = []
+['Left Fire First', 'Right Fire First'].each { auto ->
+    [false, true].each { red ->
+        def taskName = 'simAuto' + auto.replace(' ', '') + (red ? 'Red' : 'Blue')
+        allSimTests << registerSimTest(taskName, "Runs \"${auto}\" on the ${red ? 'red' : 'blue'} alliance in simulation.",
+                'frc.robot.AutoSimTest', [auto: auto, red: red.toString()])
+    }
+}
+allSimTests << registerSimTest('simVision', 'Checks that the simulated cameras localize the robot.',
+        'frc.robot.VisionSimTest', [:])
+allSimTests << registerSimTest('simTeleop', 'Checks teleop driving and aiming in simulation.',
+        'frc.robot.TeleopSimTest', [:])
+tasks.register('simTest') {
+    description = 'Runs every headless simulation test.'
+    group = 'verification'
+    dependsOn allSimTests
 }
 
 // Simulation configuration (e.g. environment variables).

@@ -7,6 +7,7 @@ import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.math.Matrix;
 import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.numbers.N1;
@@ -67,4 +68,16 @@ public final class PVConstants {
     public static final Matrix<N3, N1> kSingleTagStdDevs = VecBuilder.fill(4, 4, 8);
     /** Multi-tag solves are much more reliable, so we trust them more. */
     public static final Matrix<N3, N1> kMultiTagStdDevs = VecBuilder.fill(0.5, 0.5, 4);
+
+    /** Stand-ins for the simulated cameras. TODO: match the real cameras' calibration */
+    public static final class Sim {
+        public static final int RESOLUTION_WIDTH = 1280;
+        public static final int RESOLUTION_HEIGHT = 800;
+        public static final Rotation2d DIAGONAL_FOV = Rotation2d.fromDegrees(90.0);
+        public static final double AVG_ERROR_PX = 0.35;
+        public static final double ERROR_STD_DEV_PX = 0.10;
+        public static final double FPS = 20.0;
+        public static final double AVG_LATENCY_MS = 35.0;
+        public static final double LATENCY_STD_DEV_MS = 5.0;
+    }
 }

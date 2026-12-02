@@ -16,18 +16,46 @@ Source code for the robot used in REBUILT developed by team 3329, the Wildbots!
 ./gradlew deploy
 ```
 
+> [!IMPORTANT]
+> The real swerve values in `SwerveConstants.java` and the path gains in `AutoConstants.java` are all `0` (marked `// TODO`).
+> The robot code won't start until the swerve values are filled in. Most come from Tuner X's Swerve Project Generator.
+
+## Simulation
+The simulator uses the stand-in values in `SwerveConstants.Sim`, `AutoConstants.Sim`, and `PVConstants.Sim`. They aren't measured from our robot.
+
+### Run the Simulator
+```sh
+./gradlew simulateJava
+```
+
+### Sim Tests
+```sh
+./gradlew simTest                                       # Everything below, takes about 2 minutes
+./gradlew simAuto -Pauto="Left Fire First" -Pred=true   # One auto
+./gradlew simVision                                     # Cameras fix a wrong starting pose
+./gradlew simTeleop                                     # Driving and aiming on both alliances
+```
+
+## Autos
+Autos use [Choreo](https://choreo.autos). Open `src/main/deploy/choreo/Atlas.chor` in Choreo 2026.0.3 to edit the trajectories, then regenerate them and run `./gradlew simTest`.
+- The robot config in `Atlas.chor` is also stand-in values (TODO)
+- Event markers run the commands in `RobotContainer.configureChoreoEvents()`
+- Path gains can be tuned live under `/Tunable/Choreo/`
+
 ## Code Outline
 Code outline for `src/main/java/frc/robot`
 
 ### `constants`
 All constant values
-- **Constants.java** - Global constants (hub location, loop time, max speed)
+- **AutoConstants.java** - Choreo path following gains
+- **Constants.java** - Global constants (hub location, loop time, shot distances)
 - **FlywheelConstants.java** - PID gains, motion magic parameters, and current limits for flywheel and hood motors
 - **IndexerConstants.java** - Motor configuration for note indexing system
 - **IntakeConstants.java** - Pivot and roller motor settings for ground intake mechanism
 - **LEDConstants.java** - PWM port and strip length for addressable LEDs
-- **OperatorConstants.java** - Controller ports and joystick deadband values
+- **OperatorConstants.java** - Controller ports, joystick deadband, and teleop speeds
 - **PVConstants.java** - PhotonVision AprilTag field layout and vision standard deviations
+- **SwerveConstants.java** - CAN IDs, gear ratios, encoder offsets, and gains for the swerve drive
 - **TrenchConstants.java** - Field dimensions, path names, and motion constraints for trench driving
 - **TurretConstants.java** - PID gains, angle limits, and encoder settings for turret rotation
 
@@ -44,7 +72,7 @@ Robot subsystems that control physical mechanisms
 - **LEDSubsystem.java** - Controls addressable LED strip with pattern-based status indicators
 - **PDHSubsystem.java** - Manages the Power Distribution Hub switchable channel and logging
 - **PhotonVisionSubsystem.java** - Processes AprilTag detection data for robot pose estimation
-- **SwerveSubsystem.java** - Swerve drive control with field-relative driving, odometry, and pathfinding
+- **SwerveSubsystem.java** - Swerve drive control with field-relative driving, odometry, and Choreo path following
 - **TurretSubsystem.java** - Rotates turret to aim at targets with auto-tracking capability
 
 ### `utils`
@@ -55,8 +83,7 @@ Utility classes for calculations and data structures
 - **VisionData.java** - Data structures and interfaces for vision pose estimates
 
 ## Dependencies
-- **YAGSL** - Yet Another Generic Swerve Library
-- **PathplannerLib** - Path planning and autonomous
+- **ChoreoLib** - Trajectories and autonomous routines
 - **PhotonLib** - Vision processing with PhotonVision
 - **REVLib** - REV Robotics motor controllers
 - **Phoenix5/Phoenix6** - CTRE motor controllers

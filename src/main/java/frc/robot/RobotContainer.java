@@ -1,5 +1,6 @@
 package frc.robot;
 
+import frc.robot.constants.AutoConstants;
 import frc.robot.constants.OperatorConstants;
 import frc.robot.constants.PVConstants;
 import frc.robot.subsystems.FlywheelSubsystem;
@@ -12,20 +13,20 @@ import frc.robot.subsystems.SwerveSubsystem;
 import frc.robot.subsystems.TurretSubsystem;
 import frc.robot.utils.GameHelpers;
 
-import swervelib.SwerveInputStream;
-
 import static edu.wpi.first.units.Units.Degrees;
 import static edu.wpi.first.units.Units.RPM;
 
-import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.auto.NamedCommands;
+import choreo.auto.AutoChooser;
+import choreo.auto.AutoFactory;
+import choreo.auto.AutoRoutine;
+import choreo.auto.AutoTrajectory;
 
 import dev.doglog.DogLog;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.GenericHID.RumbleType;
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
@@ -59,52 +60,47 @@ public class RobotContainer {
     private final CommandXboxController driverController = new CommandXboxController(
             OperatorConstants.kDriverControllerPort);
 
-    private final Command driveFieldOrientedAngularVelocity;
-    private final SwerveInputStream driveAngularVelocity;
-    private final SendableChooser<Command> autoChooser;
+    private final AutoFactory autoFactory;
+    private final AutoChooser autoChooser;
 
     public RobotContainer() {
         gameHelpers = new GameHelpers(drivebase::getPose, drivebase::getRobotVelocity);
         flywheel = new FlywheelSubsystem(gameHelpers::getShotParameters);
         turret = new TurretSubsystem(drivebase::getPose, gameHelpers::getVirtualTargetFieldAngle);
 
-        configurePathPlannerCommands();
+        autoFactory = drivebase.createAutoFactory();
+        configureChoreoEvents();
 
         drivebase.resetOdometry(new Pose2d(1, 1, Rotation2d.kZero));
         // Coast during setup so the robot can be pushed into position
         setMotorBrake(false);
-        driveAngularVelocity = SwerveInputStream
-                .of(drivebase.getSwerveDrive(),
-                        () -> -driverController.getLeftY(),
-                        () -> -driverController.getLeftX())
-                .withControllerRotationAxis(
-                        () -> -driverController.getRightX())
-                .deadband(OperatorConstants.DEADBAND)
-                .scaleTranslation(0.8)
-                .allianceRelativeControl(true)
-                .aim(() -> new Pose2d(gameHelpers.getVirtualTargetTranslation(), Rotation2d.kZero))
-                .aimHeadingOffset(Rotation2d.fromDegrees(180.0))
-                .aimHeadingOffset(true)
-                .aimWhile(driverController.b());
-        driveFieldOrientedAngularVelocity = drivebase.driveFieldOriented(driveAngularVelocity);
-        drivebase.setDefaultCommand(driveFieldOrientedAngularVelocity);
+        // Holding B turns the shooter (the back of the robot) toward the hub
+        drivebase.setDefaultCommand(drivebase.driveCommand(
+                () -> -driverController.getLeftY(),
+                () -> -driverController.getLeftX(),
+                () -> -driverController.getRightX(),
+                driverController.b(),
+                gameHelpers::getVirtualTargetTranslation,
+                Rotation2d.k180deg));
 
         // Signal readiness to the driver so they know when to shoot
         leds.configureLEDs(() -> turret.isAutoTrackingEnabled()
                 && turret.isOnTarget()
                 && gameHelpers.isValidShotDistance());
 
-        autoChooser = AutoBuilder.buildAutoChooser();
+        autoChooser = new AutoChooser("None");
+        autoChooser.addRoutine("Left Fire First",
+                () -> fireFirstRoutine("Left Fire First", "LeftFireFirst", "LeftSweepBack"));
+        autoChooser.addRoutine("Right Fire First",
+                () -> fireFirstRoutine("Right Fire First", "RightFireFirst", "RightSweepBack"));
+        autoChooser.addCmd("Shoot in Place", () -> Commands.parallel(
+                intake.lower().andThen(shoot()),
+                turret.autoTrack())
+                .withTimeout(6.0)
+                .andThen(Commands.sequence(
+                        flywheel.stop(), indexer.stop(), intake.stop(),
+                        turret.stopAutoTracking())));
         SmartDashboard.putData("Auto Chooser", autoChooser);
-        autoChooser.setDefaultOption("None", Commands.none());
-        autoChooser.addOption("Shoot in Place",
-                Commands.parallel(
-                        intake.lower().andThen(shoot()),
-                        turret.autoTrack())
-                        .withTimeout(6.0)
-                        .andThen(Commands.sequence(
-                                flywheel.stop(), indexer.stop(), intake.stop(),
-                                turret.stopAutoTracking())));
 
         configureBindings();
     }
@@ -122,24 +118,58 @@ public class RobotContainer {
                 .withName("RumbleControllers");
     }
 
-    /** Registers commands that PathPlanner auto routines can reference by name. */
-    private void configurePathPlannerCommands() {
-        // asProxy() prevents requirement conflicts between the auto command group
-        // and the commands that these subsystems schedule elsewhere
-        NamedCommands.registerCommand("IntakeGamePiece", intake.intakeForward().asProxy());
-        NamedCommands.registerCommand("RaiseIntake", intake.raise().asProxy());
-        NamedCommands.registerCommand("KickIntake", intake.kick().asProxy());
-        NamedCommands.registerCommand("LowerIntake", intake.lower().asProxy());
-        NamedCommands.registerCommand("EjectGamePiece",
-                Commands.parallel(
-                        intake.intakeBackward().asProxy(),
-                        indexer.feedBackwards())
-                        .withName("EjectGamePiece"));
-        NamedCommands.registerCommand("Shoot", shoot().asProxy());
-        NamedCommands.registerCommand("StopFlywheel", flywheel.stop().asProxy());
-        NamedCommands.registerCommand("StopIndexer", indexer.stop().asProxy());
-        NamedCommands.registerCommand("StopIntake", intake.stop().asProxy());
-        NamedCommands.registerCommand("AutoTrackTurret", turret.autoTrack().asProxy());
+    /** Commands that Choreo event markers can reference by name. */
+    private void configureChoreoEvents() {
+        bindAutoEvent("IntakeGamePiece", intake.intakeForward());
+        bindAutoEvent("RaiseIntake", intake.raise());
+        bindAutoEvent("KickIntake", intake.kick());
+        bindAutoEvent("LowerIntake", intake.lower());
+        bindAutoEvent("EjectGamePiece", Commands.parallel(
+                intake.intakeBackward(),
+                indexer.feedBackwards()));
+        bindAutoEvent("Shoot", shoot());
+        bindAutoEvent("StopFlywheel", flywheel.stop());
+        bindAutoEvent("StopIndexer", indexer.stop());
+        bindAutoEvent("StopIntake", intake.stop());
+        bindAutoEvent("AutoTrackTurret", turret.autoTrack());
+    }
+
+    /** Stops when auto ends so nothing keeps running into teleop. */
+    private void bindAutoEvent(String name, Command command) {
+        autoFactory.bind(name, command.onlyWhile(DriverStation::isAutonomousEnabled).withName(name));
+    }
+
+    /** Shoots the preload, intakes along the center line, then comes back and shoots. */
+    private AutoRoutine fireFirstRoutine(String name, String toCenterTrajectory, String sweepBackTrajectory) {
+        AutoRoutine routine = autoFactory.newRoutine(name);
+        AutoTrajectory toCenter = routine.trajectory(toCenterTrajectory);
+        AutoTrajectory sweepBack = routine.trajectory(sweepBackTrajectory);
+
+        // Nothing else puts the simulated robot on its starting spot
+        boolean resetOdometry = AutoConstants.RESET_ODOMETRY || RobotBase.isSimulation();
+
+        // asProxy() prevents the event marker commands from interrupting this sequence
+        routine.active().onTrue(Commands.sequence(
+                resetOdometry ? toCenter.resetOdometry() : Commands.none(),
+                intake.lower().asProxy(),
+                shootFor(3.0),
+                flywheel.stop().asProxy(),
+                indexer.stop().asProxy(),
+                intake.stop().asProxy(),
+                toCenter.cmd(),
+                sweepBack.cmd(),
+                drivebase.stop(),
+                shootFor(20.0))
+                .onlyWhile(routine.active())
+                .withName(name + " Sequence"));
+        return routine;
+    }
+
+    private Command shootFor(double seconds) {
+        return Commands.race(
+                turret.autoTrack().asProxy(),
+                shoot().asProxy(),
+                Commands.waitSeconds(seconds));
     }
 
     /** Button bindings - see CONTROLLER.md for the full layout diagram. */
@@ -186,6 +216,10 @@ public class RobotContainer {
         drivebase.setMotorBrake(brake);
     }
 
+    public Pose2d getSimPose() {
+        return drivebase.getSimPose();
+    }
+
     /**
      * Spins up the flywheel while simultaneously waiting for target speed,
      * then feeds fuel through the indexer and intake.
@@ -206,16 +240,8 @@ public class RobotContainer {
     }
 
     public Command getAutonomousCommand() {
-        Command auton = autoChooser.getSelected();
-
-        if (auton != null) {
-            DogLog.log("Robot/AutoSelected", auton.getName());
-            return auton;
-        } else {
-            DriverStation.reportError(
-                    "Auton error: No auton selected :(",
-                    false);
-            return Commands.none();
-        }
+        Command auton = autoChooser.selectedCommand();
+        DogLog.log("Robot/AutoSelected", auton.getName());
+        return auton;
     }
 }
